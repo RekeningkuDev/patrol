@@ -104,6 +104,92 @@ class WebTestBackend {
     }
   }
 
+  Future<void> executeWithServer(
+    String baseUrl,
+    WebAppOptions options, {
+    bool showFlutterLogs = false,
+    bool hideTestSteps = false,
+    bool clearTestSteps = false,
+  }) async {
+    _logger
+      ..detail('Starting web test execution with reused server...')
+      ..info('Reusing Flutter web server at: $baseUrl');
+
+    final isReady = await _verifyServerReady(baseUrl);
+    if (!isReady) {
+      _logger.warn(
+        'Could not verify that the reused web server is ready. '
+        'Continuing; Playwright will report any connection failures.',
+      );
+    }
+
+    await _runPlaywrightTests(
+      baseUrl,
+      options,
+      showFlutterLogs: showFlutterLogs,
+      hideTestSteps: hideTestSteps,
+      clearTestSteps: clearTestSteps,
+    );
+  }
+
+  Future<void> serve(
+    FlutterTool flutterTool,
+    WebAppOptions options, {
+    required Stream<List<int>> stdin,
+  }) async {
+    _logger
+      ..detail('Starting web server for test reuse...')
+      ..info('Building Flutter web app...');
+
+    final flutterProcess = await _startFlutterWebServer(options, develop: false)
+      ..disposed(_disposeScope);
+
+    StdinModes? previousStdinModes;
+    if (io.stdin.hasTerminal) {
+      previousStdinModes = flutterTool.enableInteractiveMode();
+    }
+
+    try {
+      final baseUrl = await _waitForWebServer(
+        flutterProcess,
+        serverTimeout: options.serverTimeout,
+      );
+
+      _logger
+        ..success('Patrol web server is running at: $baseUrl')
+        ..info('Press R to hot restart. Press q to quit.');
+
+      _attachForHotRestart(
+        flutterProcess,
+        switch (previousStdinModes) {
+          final stdinModes? => () => flutterTool.revertInteractiveMode(
+            stdinModes,
+          ),
+          _ => null,
+        },
+        stdin: stdin,
+        cancelAfter: null,
+      );
+
+      final exitCode = await flutterProcess.exitCode;
+      if (exitCode != 0) {
+        throw ProcessException(
+          options.flutter.command.executable,
+          ['run', '-d', 'web-server'],
+          'Flutter web server exited unexpectedly.',
+          exitCode,
+        );
+      }
+    } finally {
+      if (previousStdinModes != null) {
+        flutterTool.revertInteractiveMode(previousStdinModes);
+      }
+
+      _logger.detail('Stopping Flutter web server...');
+      flutterProcess.kill();
+    }
+  }
+
   Future<void> develop(
     FlutterTool flutterTool,
     WebAppOptions options,
@@ -364,6 +450,7 @@ class WebTestBackend {
     Process flutterProcess,
     void Function()? revertInteractiveMode, {
     required Stream<List<int>> stdin,
+    Duration? cancelAfter = const Duration(minutes: 2),
   }) {
     final streamSubscription = stdin.listen((event) {
       final char = String.fromCharCode(event.first);
@@ -414,7 +501,10 @@ class WebTestBackend {
       }
     });
 
-    Timer(const Duration(minutes: 2), streamSubscription.cancel);
+    final timeout = cancelAfter;
+    if (timeout != null) {
+      Timer(timeout, streamSubscription.cancel);
+    }
   }
 
   Future<void> _runPlaywrightTests(
@@ -707,7 +797,7 @@ class WebTestBackend {
     _logger.info('Installing Node.js dependencies...');
 
     final nodeResult = await _processManager.run(
-      ['npm', 'install'],
+      ['npm', 'ci', '--prefer-offline'],
       workingDirectory: webRunnerPath,
       runInShell: true,
     );
@@ -715,7 +805,7 @@ class WebTestBackend {
     if (nodeResult.exitCode != 0) {
       throw ProcessException(
         'npm',
-        ['install'],
+        ['ci', '--prefer-offline'],
         'Failed to install Node.js dependencies:\n'
             'STDOUT: ${nodeResult.stdout}\n'
             'STDERR: ${nodeResult.stderr}',

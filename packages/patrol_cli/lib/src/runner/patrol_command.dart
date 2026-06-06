@@ -376,6 +376,32 @@ abstract class PatrolCommand extends Command<int> {
       );
   }
 
+  void usesReuseServerOption() {
+    argParser.addOption(
+      'reuse-server',
+      help:
+          'Run web tests against an already-running Flutter web server. '
+          'When no URL is provided, http://localhost:8599 is used.',
+      valueHelp: 'http://localhost:8599',
+    );
+  }
+
+  void usesWebServerOptions() {
+    argParser
+      ..addOption(
+        'web-port',
+        help: 'Port to use for the web server.',
+        valueHelp: '8080',
+      )
+      ..addOption(
+        'web-server-timeout',
+        help:
+            'Maximum time in seconds to wait for the Flutter web server to start. '
+            'Defaults to 120 (2 minutes).',
+        valueHelp: 'number',
+      );
+  }
+
   /// Gets the parsed command-line flag named [name] as a `bool`.
   ///
   /// If no flag named [name] was added to the `ArgParser`, an [ArgumentError]

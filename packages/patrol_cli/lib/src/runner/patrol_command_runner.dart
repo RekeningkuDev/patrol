@@ -20,6 +20,7 @@ import 'package:patrol_cli/src/commands/build.dart';
 import 'package:patrol_cli/src/commands/develop.dart';
 import 'package:patrol_cli/src/commands/devices.dart';
 import 'package:patrol_cli/src/commands/doctor.dart';
+import 'package:patrol_cli/src/commands/serve.dart';
 import 'package:patrol_cli/src/commands/test.dart';
 import 'package:patrol_cli/src/commands/update.dart';
 import 'package:patrol_cli/src/compatibility_checker/compatibility_checker.dart';
@@ -167,6 +168,14 @@ class PatrolCommandRunner extends CompletionCommandRunner<int> {
       logger: _logger,
     );
 
+    final flutterTool = FlutterTool(
+      stdin: stdin,
+      processManager: _processManager,
+      platform: _platform,
+      parentDisposeScope: _disposeScope,
+      logger: _logger,
+    );
+
     final testFinderFactory = TestFinderFactory(rootDirectory: rootDirectory);
 
     final deviceFinder = DeviceFinder(
@@ -206,17 +215,31 @@ class PatrolCommandRunner extends CompletionCommandRunner<int> {
           logger: _logger,
         ),
         pubspecReader: PubspecReader(projectRoot: rootDirectory),
-        flutterTool: FlutterTool(
-          stdin: stdin,
-          processManager: _processManager,
-          platform: _platform,
-          parentDisposeScope: _disposeScope,
-          logger: _logger,
-        ),
+        flutterTool: flutterTool,
         androidTestBackend: androidTestBackend,
         iosTestBackend: iosTestBackend,
         macosTestBackend: macosTestBackend,
         webTestBackend: webTestBackend,
+        analytics: _analytics,
+        logger: _logger,
+        stdin: stdin,
+      ),
+    );
+
+    addCommand(
+      ServeCommand(
+        deviceFinder: deviceFinder,
+        testFinderFactory: testFinderFactory,
+        testBundler: testBundler,
+        dartDefinesReader: DartDefinesReader(projectRoot: rootDirectory),
+        compatibilityChecker: CompatibilityChecker(
+          projectRoot: rootDirectory,
+          processManager: _processManager,
+          logger: _logger,
+        ),
+        pubspecReader: PubspecReader(projectRoot: rootDirectory),
+        webTestBackend: webTestBackend,
+        flutterTool: flutterTool,
         analytics: _analytics,
         logger: _logger,
         stdin: stdin,
@@ -321,7 +344,7 @@ To install a specific version of Patrol CLI, run:
     try {
       _handleFirstRun();
 
-      final topLevelResults = parse(args);
+      final topLevelResults = parse(_normalizeArgs(args));
       verbose = topLevelResults['verbose'] == true;
 
       if (verbose) {
@@ -433,6 +456,9 @@ To install a specific version of Patrol CLI, run:
   bool testWantsUpdateCheck(String? commandName) =>
       _wantsUpdateCheck(commandName);
 
+  @visibleForTesting
+  List<String> testNormalizeArgs(Iterable<String> args) => _normalizeArgs(args);
+
   /// For testing purposes only
   @visibleForTesting
   Future<void> testCheckForUpdates({
@@ -456,6 +482,29 @@ To install a specific version of Patrol CLI, run:
     }
 
     return true;
+  }
+
+  List<String> _normalizeArgs(Iterable<String> args) {
+    final input = args.toList();
+    final normalized = <String>[];
+
+    for (var i = 0; i < input.length; i++) {
+      final arg = input[i];
+      if (arg == '--reuse-server') {
+        final next = i + 1 < input.length ? input[i + 1] : null;
+        if (next == null || next.startsWith('-')) {
+          normalized.add('--reuse-server=${constants.defaultWebServerUrl}');
+        } else {
+          normalized.add(arg);
+        }
+      } else if (arg == '--reuse-server=') {
+        normalized.add('--reuse-server=${constants.defaultWebServerUrl}');
+      } else {
+        normalized.add(arg);
+      }
+    }
+
+    return normalized;
   }
 
   Future<void> _checkForUpdates({
