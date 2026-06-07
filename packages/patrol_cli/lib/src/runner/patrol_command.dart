@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
+import 'package:patrol_cli/src/base/constants.dart' as constants;
 import 'package:patrol_cli/src/base/exceptions.dart';
 import 'package:patrol_cli/src/ios/ios_test_backend.dart';
 import 'package:patrol_cli/src/runner/flutter_command.dart';
@@ -381,8 +382,8 @@ abstract class PatrolCommand extends Command<int> {
       'reuse-server',
       help:
           'Run web tests against an already-running Flutter web server. '
-          'When no URL is provided, http://localhost:8599 is used.',
-      valueHelp: 'http://localhost:8599',
+          'When no URL is provided, ${constants.defaultWebServerUrl} is used.',
+      valueHelp: constants.defaultWebServerUrl,
     );
   }
 

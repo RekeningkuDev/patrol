@@ -75,6 +75,7 @@ void main() {
       when(() => logger.detail(any())).thenReturn(null);
       when(() => logger.err(any())).thenReturn(null);
       when(() => logger.info(any())).thenReturn(null);
+      when(() => logger.warn(any())).thenReturn(null);
 
       when(
         () => pubspecReader.read(),
@@ -162,6 +163,11 @@ void main() {
           'http://localhost:9999',
           any(),
           clearTestSteps: true,
+        ),
+      ).called(1);
+      verify(
+        () => logger.warn(
+          any(that: contains('do not change the already-running bundle')),
         ),
       ).called(1);
       verifyNever(

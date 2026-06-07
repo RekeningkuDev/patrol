@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:args/command_runner.dart';
 import 'package:patrol_cli/src/analytics/analytics.dart';
 import 'package:patrol_cli/src/base/constants.dart' as constants;
 import 'package:patrol_cli/src/base/exceptions.dart';
@@ -108,7 +109,9 @@ class ServeCommand extends PatrolCommand {
       _logger.detail('Received device: ${device.name} (${device.id})');
     }
 
-    if (devices.length > 1) {
+    if (devices.isEmpty) {
+      throwToolExit('No web devices available for patrol serve.');
+    } else if (devices.length > 1) {
       throwToolExit('Only one web device can be used with patrol serve.');
     }
 
@@ -208,12 +211,29 @@ class ServeCommand extends PatrolCommand {
 
     final webOpts = WebAppOptions(
       flutter: flutterOpts,
-      webPort: intArg('web-port') ?? constants.defaultWebServerPort,
-      serverTimeout: intArg('web-server-timeout'),
+      webPort: _intArgOrThrow('web-port') ?? constants.defaultWebServerPort,
+      serverTimeout: _intArgOrThrow('web-server-timeout'),
     );
 
     await _webTestBackend.serve(_flutterTool, webOpts, stdin: _stdin);
 
     return 0;
+  }
+
+  int? _intArgOrThrow(String name) {
+    final value = stringArg(name);
+    if (value == null) {
+      return null;
+    }
+
+    final parsed = int.tryParse(value);
+    if (parsed == null) {
+      throw UsageException(
+        'Invalid value for --$name: "$value". Expected an integer.',
+        usage,
+      );
+    }
+
+    return parsed;
   }
 }

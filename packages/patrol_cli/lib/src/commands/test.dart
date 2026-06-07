@@ -174,6 +174,17 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
     final device = devices.single;
     final isWeb = device.targetPlatform == TargetPlatform.web;
     final reuseServerUrl = stringArg('reuse-server');
+    if (reuseServerUrl != null &&
+        (target.isNotEmpty ||
+            stringsArg('exclude').isNotEmpty ||
+            tags != null ||
+            excludeTags != null)) {
+      _logger.warn(
+        '--target, --exclude, --tags, and --exclude-tags do not change the '
+        'already-running bundle used by --reuse-server. Start patrol serve '
+        'with those filters to change the served tests.',
+      );
+    }
 
     // Validate that flavors are not used with web platform
     if (isWeb && stringArg('flavor') != null) {

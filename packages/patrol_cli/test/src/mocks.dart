@@ -8,6 +8,7 @@ import 'package:patrol_cli/src/android/android_test_backend.dart';
 import 'package:patrol_cli/src/base/logger.dart' as logger;
 import 'package:patrol_cli/src/compatibility_checker/compatibility_checker.dart';
 import 'package:patrol_cli/src/coverage/coverage_tool.dart';
+import 'package:patrol_cli/src/crossplatform/flutter_tool.dart';
 import 'package:patrol_cli/src/dart_defines_reader.dart';
 import 'package:patrol_cli/src/devices.dart';
 import 'package:patrol_cli/src/ios/ios_test_backend.dart';
@@ -54,6 +55,8 @@ class MockPubspecReader extends Mock implements PubspecReader {}
 class MockCompatibilityChecker extends Mock implements CompatibilityChecker {}
 
 class MockCoverageTool extends Mock implements CoverageTool {}
+
+class MockFlutterTool extends Mock implements FlutterTool {}
 
 class MockWebTestBackend extends Mock implements WebTestBackend {}
 

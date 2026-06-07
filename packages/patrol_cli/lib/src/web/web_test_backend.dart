@@ -169,6 +169,7 @@ class WebTestBackend {
         },
         stdin: stdin,
         cancelAfter: null,
+        cancelWhen: flutterProcess.exitCode,
       );
 
       final exitCode = await flutterProcess.exitCode;
@@ -451,6 +452,7 @@ class WebTestBackend {
     void Function()? revertInteractiveMode, {
     required Stream<List<int>> stdin,
     Duration? cancelAfter = const Duration(minutes: 2),
+    Future<Object?>? cancelWhen,
   }) {
     final streamSubscription = stdin.listen((event) {
       final char = String.fromCharCode(event.first);
@@ -505,6 +507,7 @@ class WebTestBackend {
     if (timeout != null) {
       Timer(timeout, streamSubscription.cancel);
     }
+    cancelWhen?.whenComplete(streamSubscription.cancel).ignore();
   }
 
   Future<void> _runPlaywrightTests(
