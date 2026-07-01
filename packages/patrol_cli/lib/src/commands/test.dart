@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:glob/glob.dart';
 import 'package:patrol_cli/src/analytics/analytics.dart';
 import 'package:patrol_cli/src/android/android_test_backend.dart';
+import 'package:patrol_cli/src/base/constants.dart' as constants;
 import 'package:patrol_cli/src/base/extensions/core.dart';
 import 'package:patrol_cli/src/base/logger.dart';
 import 'package:patrol_cli/src/commands/dart_define_utils.dart';
@@ -66,6 +67,7 @@ class TestCommand extends PatrolCommand {
     usesBuildNumberOption();
 
     usesUninstallOption();
+    usesReuseServerOption();
 
     usesAppNameOption();
     usesAndroidOptions();
@@ -171,6 +173,18 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
 
     final device = devices.single;
     final isWeb = device.targetPlatform == TargetPlatform.web;
+    final reuseServerUrl = stringArg('reuse-server');
+    if (reuseServerUrl != null &&
+        (target.isNotEmpty ||
+            stringsArg('exclude').isNotEmpty ||
+            tags != null ||
+            excludeTags != null)) {
+      _logger.warn(
+        '--target, --exclude, --tags, and --exclude-tags do not change the '
+        'already-running bundle used by --reuse-server. Start patrol serve '
+        'with those filters to change the served tests.',
+      );
+    }
 
     // Validate that flavors are not used with web platform
     if (isWeb && stringArg('flavor') != null) {
@@ -179,18 +193,26 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
       );
       return 1;
     }
+    if (!isWeb && reuseServerUrl != null) {
+      _logger.err('--reuse-server is only supported for web tests.');
+      return 1;
+    }
 
     final entrypoint = _testBundler.getBundledTestFile(
       testDirectory,
       web: isWeb,
     );
-    if (boolArg('generate-bundle')) {
+    if (boolArg('generate-bundle') && reuseServerUrl == null) {
       _testBundler.createTestBundle(
         testDirectory,
         targets,
         tags,
         excludeTags,
         web: isWeb,
+      );
+    } else if (reuseServerUrl != null) {
+      _logger.detail(
+        'Reusing web server at $reuseServerUrl; skipping test bundle generation.',
       );
     }
 
@@ -372,6 +394,7 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
       webOpts,
       uninstall: uninstall,
       device: device,
+      reuseServerUrl: reuseServerUrl,
       showFlutterLogs: boolArg('show-flutter-logs'),
       hideTestSteps: boolArg('hide-test-steps'),
       clearTestSteps: boolArg('clear-test-steps'),
@@ -454,6 +477,7 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
     WebAppOptions web, {
     required bool uninstall,
     required Device device,
+    required String? reuseServerUrl,
     required bool showFlutterLogs,
     required bool hideTestSteps,
     required bool clearTestSteps,
@@ -494,13 +518,22 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
           );
         }
       case TargetPlatform.web:
-        action = () => _webTestBackend.execute(
-          web,
-          device,
-          showFlutterLogs: showFlutterLogs,
-          hideTestSteps: hideTestSteps,
-          clearTestSteps: clearTestSteps,
-        );
+        final url = reuseServerUrl;
+        action = url == null
+            ? () => _webTestBackend.execute(
+                web,
+                device,
+                showFlutterLogs: showFlutterLogs,
+                hideTestSteps: hideTestSteps,
+                clearTestSteps: clearTestSteps,
+              )
+            : () => _webTestBackend.executeWithServer(
+                url.isEmpty ? constants.defaultWebServerUrl : url,
+                web,
+                showFlutterLogs: showFlutterLogs,
+                hideTestSteps: hideTestSteps,
+                clearTestSteps: clearTestSteps,
+              );
     }
 
     var allPassed = true;

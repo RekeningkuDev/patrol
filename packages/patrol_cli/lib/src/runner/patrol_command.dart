@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
+import 'package:patrol_cli/src/base/constants.dart' as constants;
 import 'package:patrol_cli/src/base/exceptions.dart';
 import 'package:patrol_cli/src/ios/ios_test_backend.dart';
 import 'package:patrol_cli/src/runner/flutter_command.dart';
@@ -373,6 +374,32 @@ abstract class PatrolCommand extends Command<int> {
         'web-browser-args',
         help: 'Custom browser launch arguments. JSON array of strings.',
         valueHelp: '\'["--no-sandbox", "--disable-gpu"]\'',
+      );
+  }
+
+  void usesReuseServerOption() {
+    argParser.addOption(
+      'reuse-server',
+      help:
+          'Run web tests against an already-running Flutter web server. '
+          'When no URL is provided, ${constants.defaultWebServerUrl} is used.',
+      valueHelp: constants.defaultWebServerUrl,
+    );
+  }
+
+  void usesWebServerOptions() {
+    argParser
+      ..addOption(
+        'web-port',
+        help: 'Port to use for the web server.',
+        valueHelp: '8080',
+      )
+      ..addOption(
+        'web-server-timeout',
+        help:
+            'Maximum time in seconds to wait for the Flutter web server to start. '
+            'Defaults to 120 (2 minutes).',
+        valueHelp: 'number',
       );
   }
 

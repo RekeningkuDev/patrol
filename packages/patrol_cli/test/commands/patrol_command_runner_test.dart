@@ -234,6 +234,43 @@ packages:
       verify(() => logger.info(commandRunner.usage)).called(1);
     });
 
+    test('registers serve command', () {
+      expect(commandRunner.commands, contains('serve'));
+    });
+
+    group('--reuse-server normalization', () {
+      test('uses default URL when no value is provided', () {
+        final args = commandRunner.testNormalizeArgs([
+          'test',
+          '--target',
+          'patrol_test/web/',
+          '-d',
+          'chrome',
+          '--reuse-server',
+        ]);
+
+        expect(
+          args,
+          contains('--reuse-server=${constants.defaultWebServerUrl}'),
+        );
+      });
+
+      test('keeps a custom URL value', () {
+        final args = commandRunner.testNormalizeArgs([
+          'test',
+          '--reuse-server',
+          'http://localhost:9999',
+          '-d',
+          'chrome',
+        ]);
+
+        expect(
+          args,
+          containsAllInOrder(['--reuse-server', 'http://localhost:9999']),
+        );
+      });
+    });
+
     test(
       'prints error message and usage when command option is passed',
       () async {
